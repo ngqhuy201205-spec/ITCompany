@@ -1,0 +1,4 @@
+{"timestamp":"2026-04-03T01:50:13.522Z","level":"SECURITY_INFO","context":"NEW_DEVICE_LOGIN","message":"Đăng nhập Google từ thiết bị mới","userId":"69cf1cd50fdc2e78bc73cd02","email":"ngqhuy201205@gmail.com","ip":"::1"}
+{"timestamp":"2026-04-03T02:14:21.800Z","level":"SECURITY_INFO","context":"NEW_DEVICE_LOGIN","message":"Đăng nhập Google từ thiết bị mới","userId":"69cf227d2fa0767e716897ba","email":"btnghia25@gmail.com","ip":"::1"}
+{"timestamp":"2026-04-08T01:52:17.926Z","level":"SECURITY_INFO","context":"NEW_DEVICE_LOGIN","message":"Đăng nhập Google từ thiết bị mới","userId":"69d5b4d13c0066730cec0d3f","email":"lemanhduy03082005@gmail.com","ip":"::1"}
+{"timestamp":"2026-04-13T03:12:39.114Z","level":"SECURITY_INFO","context":"NEW_DEVICE_LOGIN","message":"Người dùng đăng nhập từ địa chỉ IP mới","userId":"69dc5d76b7f54294962df4ed","email":"admin@itcompany.com","ip":"::1"}

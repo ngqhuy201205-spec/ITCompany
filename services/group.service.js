@@ -83,6 +83,38 @@ class GroupService {
     await group.populate('members', 'name avatar');
     return group;
   }
+
+  async removeMember(groupId, userId, adminId) {
+    const group = await Group.findOne({ _id: groupId, admin: adminId });
+    if (!group) throw new Error('Not authorized');
+    
+    group.members = group.members.filter(m => m.toString() !== userId);
+    await group.save();
+    await group.populate('members', 'name avatar');
+    return group;
+  }
+
+  async joinGroup(groupId, userId) {
+    const group = await Group.findById(groupId);
+    if (!group) throw new Error('Group not found');
+    if (group.private) throw new Error('Cannot join private group directly');
+    if (group.members.includes(userId)) throw new Error('Already a member');
+    
+    group.members.push(userId);
+    await group.save();
+    await group.populate('members', 'name avatar');
+    return group;
+  }
+
+  async leaveGroup(groupId, userId) {
+    const group = await Group.findById(groupId);
+    if (!group) throw new Error('Group not found');
+    if (group.admin.toString() === userId) throw new Error('Admin cannot leave group. Transfer ownership or delete group instead.');
+    
+    group.members = group.members.filter(m => m.toString() !== userId);
+    await group.save();
+    return group;
+  }
 }
 
 module.exports = new GroupService();

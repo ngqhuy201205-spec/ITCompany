@@ -21,6 +21,7 @@ import {
 import { Notification } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
 import { io, Socket } from 'socket.io-client';
+import { notificationsAPI, groupsAPI } from '../services/api';
 import MeetingReminder from './MeetingReminder';
 
 const Layout: React.FC = () => {
@@ -35,9 +36,18 @@ const Layout: React.FC = () => {
 
   useEffect(() => {
     if (user) {
-      fetch(`/api/notifications/${user.id}`)
-        .then(res => res.json())
-        .then(data => setNotifications(data));
+      const fetchNotifications = async () => {
+        try {
+          const data: any = await notificationsAPI.getAll();
+          const list = Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []);
+          setNotifications(list);
+        } catch (error) {
+          console.error('Error fetching notifications:', error);
+          setNotifications([]);
+        }
+      };
+      
+      fetchNotifications();
 
       socketRef.current = io();
       socketRef.current.emit('join', user.id);
@@ -52,18 +62,22 @@ const Layout: React.FC = () => {
   }, [user]);
 
   const handleReadNotification = async (id: number) => {
-    await fetch(`/api/notifications/${id}/read`, { method: 'POST' });
-    setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
+    try {
+      await notificationsAPI.markAsRead(id);
+      setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
+    } catch (e) {
+      console.error('Error marking notification as read:', e);
+    }
   };
 
   const handleReadAll = async () => {
     if (!user) return;
-    await fetch('/api/notifications/read-all', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: user.id })
-    });
-    setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+    try {
+      await notificationsAPI.markAllAsRead();
+      setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+    } catch (e) {
+      console.error('Error marking all notifications as read:', e);
+    }
   };
 
   const handleLogout = () => {
@@ -93,7 +107,7 @@ const Layout: React.FC = () => {
     navItems.push({ name: 'Quản trị', icon: ShieldCheck, path: '/admin' });
   }
 
-  const unreadCount = notifications.filter(n => !n.isRead).length;
+  const unreadCount = Array.isArray(notifications) ? notifications.filter(n => !n.isRead).length : 0;
 
   const handleNotificationClick = async (notif: Notification) => {
     await handleReadNotification(notif.id);
@@ -108,10 +122,14 @@ const Layout: React.FC = () => {
     } else if (notif.type === 'document') {
       navigate('/documents');
     } else if (notif.type === 'group' && notif.relatedId) {
-      const res = await fetch(`/api/groups?userId=${user?.id}`);
-      const groups = await res.json();
-      const group = groups.find((g: any) => g.id === notif.relatedId);
-      navigate('/', { state: { groupId: notif.relatedId, groupName: group?.name } });
+      try {
+        const data: any = await groupsAPI.getAll();
+        const groupList = Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []);
+        const group = groupList.find((g: any) => g.id === notif.relatedId);
+        navigate('/', { state: { groupId: notif.relatedId, groupName: group?.name } });
+      } catch (e) {
+        navigate('/');
+      }
     } else if (notif.type === 'group') {
       navigate('/groups');
     } else if (notif.type === 'moderation' || notif.type === 'report') {

@@ -37,6 +37,8 @@ import {
 } from 'date-fns';
 import { vi } from 'date-fns/locale';
 
+import { eventsAPI, usersAPI } from '../services/api';
+
 const Events: React.FC = () => {
   const { user } = useAuth();
   const [events, setEvents] = useState<Event[]>([]);
@@ -62,15 +64,24 @@ const Events: React.FC = () => {
   });
 
   const fetchEvents = async () => {
-    const res = await fetch(`/api/events?userId=${user?.id}`);
-    const data = await res.json();
-    setEvents(data);
+    try {
+      const data: any = await eventsAPI.getAll();
+      setEvents(Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []));
+    } catch (error) {
+      console.error('Failed to fetch events:', error);
+      setEvents([]);
+    }
   };
 
   const fetchUsers = async () => {
-    const res = await fetch('/api/users');
-    const data = await res.json();
-    setAllUsers(data.filter((u: User) => u.id !== user?.id));
+    try {
+      const data: any = await usersAPI.getAll();
+      const users: User[] = Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []);
+      setAllUsers(users.filter((u: User) => u.id !== user?.id));
+    } catch (error) {
+      console.error('Failed to fetch users:', error);
+      setAllUsers([]);
+    }
   };
 
   useEffect(() => {
@@ -80,66 +91,67 @@ const Events: React.FC = () => {
 
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await fetch('/api/events', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...newEvent, userId: user?.id }),
-    });
-    if (res.ok) {
-      setIsCreateModalOpen(false);
-      setNewEvent({
-        title: '',
-        description: '',
-        location: '',
-        startTime: '',
-        endTime: '',
-        category: 'Meeting',
-        invitedUserIds: []
-      });
-      fetchEvents();
+    try {
+      const res: any = await eventsAPI.create({ ...newEvent });
+      if (res.success) {
+        setIsCreateModalOpen(false);
+        setNewEvent({
+          title: '',
+          description: '',
+          location: '',
+          startTime: '',
+          endTime: '',
+          category: 'Meeting',
+          invitedUserIds: []
+        });
+        fetchEvents();
+      }
+    } catch (error) {
+      console.error('Failed to create event:', error);
     }
   };
 
   const handleJoinEvent = async (eventId: number) => {
-    const res = await fetch(`/api/events/${eventId}/join`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: user?.id, status: 'going' }),
-    });
-    if (res.ok) {
-      fetchEvents();
+    try {
+      const res: any = await eventsAPI.join(eventId, 'going');
+      if (res.success) {
+        fetchEvents();
+      }
+    } catch (error) {
+      console.error('Failed to join event:', error);
     }
   };
 
   const handleLeaveEvent = async (eventId: number) => {
-    const res = await fetch(`/api/events/${eventId}/leave`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: user?.id }),
-    });
-    if (res.ok) {
-      fetchEvents();
+    try {
+      const res: any = await eventsAPI.leave(eventId);
+      if (res.success) {
+        fetchEvents();
+      }
+    } catch (error) {
+      console.error('Failed to leave event:', error);
     }
   };
 
   const viewParticipants = async (event: Event) => {
     setSelectedEvent(event);
-    const res = await fetch(`/api/events/${event.id}/participants`);
-    const data = await res.json();
-    setParticipants(data);
-    setIsParticipantsModalOpen(true);
+    try {
+      const data: any = await eventsAPI.getParticipants(event.id);
+      setParticipants(Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []));
+      setIsParticipantsModalOpen(true);
+    } catch (error) {
+      console.error('Failed to fetch participants:', error);
+    }
   };
 
   const handleDeleteEvent = async (eventId: number) => {
-    if (window.confirm('Bạn có chắc chắn muốn xóa sự kiện/lịch họp này?')) {
-      const res = await fetch(`/api/events/${eventId}`, {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: user?.id }),
-      });
-      if (res.ok) {
+    try {
+      const res: any = await eventsAPI.delete(eventId);
+      if (res.success) {
         fetchEvents();
       }
+    } catch (error) {
+      console.error('Failed to delete event:', error);
     }
   };
 

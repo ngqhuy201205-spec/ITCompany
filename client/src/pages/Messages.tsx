@@ -5,6 +5,8 @@ import { io, Socket } from 'socket.io-client';
 import { Send, User as UserIcon, Paperclip, Search, MessageSquare, Users, FileText, Download, X, Image as ImageIcon } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
+import { messagesAPI, groupsAPI, usersAPI } from '../services/api';
+
 const Messages: React.FC = () => {
   const { user } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
@@ -20,15 +22,20 @@ const Messages: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const fetchData = async () => {
-    const [usersRes, groupsRes] = await Promise.all([
-      fetch('/api/users'),
-      fetch(`/api/groups?userId=${user?.id}`)
-    ]);
-    const usersData = await usersRes.json();
-    const groupsData = await groupsRes.json();
-    
-    setUsers(usersData.filter((u: User) => u.id !== user?.id));
-    setGroups(groupsData.filter((g: any) => g.isMember));
+    try {
+      const [usersData, groupsData]: any[] = await Promise.all([
+        usersAPI.getAll(),
+        groupsAPI.getAll()
+      ]);
+      
+      const allUsers = Array.isArray(usersData.data) ? usersData.data : (Array.isArray(usersData) ? usersData : []);
+      const allGroups = Array.isArray(groupsData.data) ? groupsData.data : (Array.isArray(groupsData) ? groupsData : []);
+
+      setUsers(allUsers.filter((u: User) => u.id !== user?.id));
+      setGroups(allGroups.filter((g: any) => g.isMember));
+    } catch (error) {
+      console.error('Failed to fetch data:', error);
+    }
   };
 
   useEffect(() => {
@@ -37,7 +44,7 @@ const Messages: React.FC = () => {
     socketRef.current = io();
     socketRef.current.emit('join', user?.id);
 
-    socketRef.current.on('userStatusChanged', ({ userId, status }: { userId: number, status: string }) => {
+    socketRef.current.on('userStatusChanged', ({ userId, status }: { userId: number, status: 'online' | 'offline' }) => {
       setUsers(prev => prev.map(u => u.id === userId ? { ...u, status } : u));
       if (selectedUser?.id === userId) {
         setSelectedUser(prev => prev ? { ...prev, status } : null);
@@ -66,18 +73,22 @@ const Messages: React.FC = () => {
 
   useEffect(() => {
     if (selectedUser) {
-      fetch(`/api/messages?userId=${user?.id}&otherId=${selectedUser.id}`)
-        .then(res => res.json())
-        .then(data => setMessages(data));
+      messagesAPI.getConversation(selectedUser.id.toString())
+        .then((data: any) => {
+          setMessages(Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []));
+        })
+        .catch(err => console.error('Failed to fetch conversation:', err));
       setSelectedGroup(null);
     }
   }, [selectedUser, user]);
 
   useEffect(() => {
     if (selectedGroup) {
-      fetch(`/api/messages?userId=${user?.id}&groupId=${selectedGroup.id}`)
-        .then(res => res.json())
-        .then(data => setMessages(data));
+      messagesAPI.getGroupMessages(selectedGroup.id.toString())
+        .then((data: any) => {
+          setMessages(Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []));
+        })
+        .catch(err => console.error('Failed to fetch group messages:', err));
       setSelectedUser(null);
       socketRef.current?.emit('joinGroup', selectedGroup.id);
     }
@@ -115,11 +126,7 @@ const Messages: React.FC = () => {
     formData.append('file', file);
 
     try {
-      const res = await fetch('/api/chat/upload', {
-        method: 'POST',
-        body: formData
-      });
-      const data = await res.json();
+      const data: any = await messagesAPI.uploadFile(formData);
       handleSendMessage(undefined, data);
     } catch (err) {
       console.error('Upload failed', err);

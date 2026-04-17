@@ -4,9 +4,13 @@
   "description": "",
   "main": "server.js",
   "scripts": {
-    "start": "set NODE_ENV=production && node server.js",
-    "dev": "concurrently \"nodemon server.js\" \"cd client && npm run dev\"",
+    "start": "node server.js",
+    "dev": "concurrently \"npm run server\" \"npm run client\"",
+    "server": "node server.js",
+    "client": "cd client && npm run dev",
     "build": "cd client && npm run build",
+    "build:prod": "cd client && npm run build",
+    "serve": "node server.js",
     "postbuild": "echo 'Frontend build complete'"
   },
   "keywords": [],
@@ -14,19 +18,26 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@react-oauth/google": "^0.13.4",
     "axios": "^1.13.6",
     "bcrypt": "^6.0.0",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
+    "crypto": "^1.0.1",
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
+    "express-rate-limit": "^8.3.2",
+    "google-auth-library": "^10.6.2",
     "helmet": "^8.1.0",
     "joi": "^18.0.2",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.3.1",
     "morgan": "^1.10.1",
     "multer": "^2.1.1",
-    "socket.io": "^4.8.3"
+    "nodemailer": "^8.0.4",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.3",
+    "speakeasy": "^2.0.0"
   },
   "devDependencies": {
     "concurrently": "^9.2.1",

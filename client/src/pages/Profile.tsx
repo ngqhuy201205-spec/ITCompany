@@ -6,31 +6,36 @@ import { POSITIONS } from '../constants';
 import { Camera, Mail, Phone, Briefcase, Building2, Edit2, Save, X } from 'lucide-react';
 import { motion } from 'motion/react';
 
+import { usersAPI } from '../services/api';
+
 const Profile: React.FC = () => {
   const { id } = useParams();
-  const { user: currentUser, login } = useAuth();
+  const { user: currentUser, updateUser } = useAuth();
   const [user, setUser] = useState<User | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [editData, setEditData] = useState({ name: '', phone: '', position: '', bio: '' });
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
 
   useEffect(() => {
-    fetch(`/api/users/${id}`)
-      .then(res => res.json())
-      .then(data => {
-        if (data && !data.error) {
-          setUser(data);
+    if (!id) return;
+    usersAPI.getById(id)
+      .then((res: any) => {
+        if (res.success && res.user) {
+          const userData = res.user;
+          setUser(userData);
           setEditData({ 
-            name: data.name, 
-            phone: data.phone || '', 
-            position: data.position || '', 
-            bio: data.bio || '' 
+            name: userData.name, 
+            phone: userData.phone || '', 
+            position: userData.position || '', 
+            bio: userData.bio || '' 
           });
         }
-      });
+      })
+      .catch(err => console.error('Failed to fetch user profile:', err));
   }, [id]);
 
   const handleSave = async () => {
+    if (!id) return;
     const formData = new FormData();
     formData.append('name', editData.name);
     formData.append('phone', editData.phone);
@@ -38,18 +43,18 @@ const Profile: React.FC = () => {
     formData.append('bio', editData.bio);
     if (avatarFile) formData.append('avatar', avatarFile);
 
-    const res = await fetch(`/api/users/${id}`, {
-      method: 'PUT',
-      body: formData,
-    });
-
-    if (res.ok) {
-      const updatedUser = await res.json();
-      setIsEditing(false);
-      setUser(updatedUser);
-      if (currentUser?.id === Number(id)) {
-        login(updatedUser);
+    try {
+      const res: any = await usersAPI.update(id, formData);
+      if (res.success && res.user) {
+        const updatedUser = res.user;
+        setIsEditing(false);
+        setUser(updatedUser);
+        if (currentUser?.id === id) { // Fixed comparison (not Number(id) if id is string)
+          updateUser(updatedUser);
+        }
       }
+    } catch (error) {
+      console.error('Failed to update profile:', error);
     }
   };
 

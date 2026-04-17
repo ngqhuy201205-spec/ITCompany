@@ -9,6 +9,8 @@ interface GroupMember extends Omit<User, 'role'> {
   role: 'manager' | 'member';
 }
 
+import { groupsAPI, usersAPI } from '../services/api';
+
 const Groups: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -24,15 +26,23 @@ const Groups: React.FC = () => {
   const [confirmDeleteGroupId, setConfirmDeleteGroupId] = useState<number | null>(null);
 
   const fetchGroups = async () => {
-    const res = await fetch(`/api/groups?userId=${user?.id}`);
-    const data = await res.json();
-    setGroups(data);
+    try {
+      const data: any = await groupsAPI.getAll();
+      setGroups(Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []));
+    } catch (error) {
+      console.error('Failed to fetch groups:', error);
+      setGroups([]);
+    }
   };
 
   const fetchAllUsers = async () => {
-    const res = await fetch('/api/users');
-    const data = await res.json();
-    setAllUsers(data);
+    try {
+      const data: any = await usersAPI.getAll();
+      setAllUsers(Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []));
+    } catch (error) {
+      console.error('Failed to fetch users:', error);
+      setAllUsers([]);
+    }
   };
 
   useEffect(() => {
@@ -42,86 +52,80 @@ const Groups: React.FC = () => {
 
   const handleCreateGroup = async (e: React.FormEvent) => {
     e.preventDefault();
-    await fetch('/api/groups', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: newGroupName, description: newGroupDesc, userId: user?.id }),
-    });
-    setNewGroupName('');
-    setNewGroupDesc('');
-    setIsCreateModalOpen(false);
-    fetchGroups();
+    try {
+      await groupsAPI.create({ name: newGroupName, description: newGroupDesc });
+      setNewGroupName('');
+      setNewGroupDesc('');
+      setIsCreateModalOpen(false);
+      fetchGroups();
+    } catch (error) {
+      console.error('Failed to create group:', error);
+    }
   };
 
   const handleJoinGroup = async (groupId: number) => {
-    await fetch(`/api/groups/${groupId}/join`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: user?.id }),
-    });
-    fetchGroups();
+    try {
+      await groupsAPI.joinGroup(groupId.toString());
+      fetchGroups();
+    } catch (error) {
+      console.error('Failed to join group:', error);
+    }
   };
 
   const openManageModal = async (groupId: number) => {
     setManagingGroupId(groupId);
-    const res = await fetch(`/api/groups/${groupId}/members`);
-    const data = await res.json();
-    setGroupMembers(data);
-    setIsManageModalOpen(true);
+    try {
+      const data: any = await groupsAPI.getMembers(groupId);
+      setGroupMembers(Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []));
+      setIsManageModalOpen(true);
+    } catch (error) {
+      console.error('Failed to fetch group members:', error);
+    }
   };
 
   const handleAddMember = async (userId: number) => {
     if (!managingGroupId) return;
-    const res = await fetch(`/api/groups/${managingGroupId}/members`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, adminId: user?.id }),
-    });
-    if (res.ok) {
-      const updatedRes = await fetch(`/api/groups/${managingGroupId}/members`);
-      const updatedData = await updatedRes.json();
-      setGroupMembers(updatedData);
+    try {
+      await groupsAPI.addMember(managingGroupId.toString(), userId.toString());
+      const data: any = await groupsAPI.getMembers(managingGroupId);
+      setGroupMembers(Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []));
       fetchGroups();
+    } catch (error) {
+      console.error('Failed to add member:', error);
     }
   };
 
   const handleRemoveMember = async (userId: number) => {
     if (!managingGroupId) return;
-    const res = await fetch(`/api/groups/${managingGroupId}/members/${userId}`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ adminId: user?.id }),
-    });
-    if (res.ok) {
-      const updatedRes = await fetch(`/api/groups/${managingGroupId}/members`);
-      const updatedData = await updatedRes.json();
-      setGroupMembers(updatedData);
+    try {
+      await groupsAPI.removeMember(managingGroupId.toString(), userId.toString());
+      const data: any = await groupsAPI.getMembers(managingGroupId);
+      setGroupMembers(Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []));
       fetchGroups();
+    } catch (error) {
+      console.error('Failed to remove member:', error);
     }
   };
 
   const handleUpdateRole = async (userId: number, newRole: 'manager' | 'member') => {
     if (!managingGroupId) return;
-    const res = await fetch(`/api/groups/${managingGroupId}/members/${userId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role: newRole, adminId: user?.id }),
-    });
-    if (res.ok) {
-      const updatedRes = await fetch(`/api/groups/${managingGroupId}/members`);
-      const updatedData = await updatedRes.json();
-      setGroupMembers(updatedData);
+    try {
+      await groupsAPI.updateMemberRole(managingGroupId, userId, newRole);
+      const data: any = await groupsAPI.getMembers(managingGroupId);
+      setGroupMembers(Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []));
+    } catch (error) {
+      console.error('Failed to update member role:', error);
     }
   };
 
   const handleDeleteGroup = async (groupId: number) => {
-    const res = await fetch(`/api/groups/${groupId}`, {
-      method: 'DELETE',
-    });
-    if (res.ok) {
+    try {
+      await groupsAPI.delete(groupId.toString());
       setConfirmDeleteGroupId(null);
       fetchGroups();
       setIsManageModalOpen(false);
+    } catch (error) {
+      console.error('Failed to delete group:', error);
     }
   };
 

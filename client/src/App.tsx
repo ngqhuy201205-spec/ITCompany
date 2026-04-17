@@ -3,6 +3,8 @@ import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
 import Login from './pages/Login';
+import TwoFactorVerify from './pages/TwoFactorVerify';
+import TwoFactorSetup from './pages/TwoFactorSetup';
 import Dashboard from './pages/Dashboard';
 import Profile from './pages/Profile';
 import Groups from './pages/Groups';
@@ -21,11 +23,14 @@ export default function App() {
       <Router>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/2fa-verify" element={<TwoFactorVerify />} />
+          <Route path="/2fa-setup" element={<TwoFactorSetup />} />
           <Route path="/register" element={<Register />} />
           
           <Route element={<ProtectedRoute />}>
             <Route element={<Layout />}>
               <Route path="/" element={<Dashboard />} />
+              <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/profile/:id" element={<Profile />} />
               <Route path="/groups" element={<Groups />} />
               <Route path="/messages" element={<Messages />} />

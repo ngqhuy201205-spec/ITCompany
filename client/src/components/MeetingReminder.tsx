@@ -5,6 +5,8 @@ import { Bell, X, Clock, MapPin } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 
+import { eventsAPI } from '../services/api';
+
 const MeetingReminder: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -16,8 +18,8 @@ const MeetingReminder: React.FC = () => {
 
     const checkMeetings = async () => {
       try {
-        const res = await fetch(`/api/events?userId=${user.id}`);
-        const events: Event[] = await res.json();
+        const data: any = await eventsAPI.getAll();
+        const events: Event[] = Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []);
         
         const now = new Date();
         const fifteenMinutesFromNow = new Date(now.getTime() + 15 * 60 * 1000);

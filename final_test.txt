@@ -1,0 +1,14 @@
+[dotenv@17.3.1] injecting env (4) from .env -- tip: 🔐 encrypt with Dotenvx: https://dotenvx.com
+[dotenv@17.3.1] injecting env (0) from .env -- tip: 🤖 agentic secret storage: https://dotenvx.com/as2
+Email service configuration warning: EMAIL_USER or EMAIL_PASS not provided. Email features may fail.
+
+🚀 Server running on port 3000
+📍 Environment: production 
+🔧 Development mode - run frontend separately
+🌐 Health check: http://localhost:3000/health
+📚 API docs: http://localhost:3000/api/docs
+🔗 MongoDB: mongodb://localhost:27017/itcompany
+⚠️  Run frontend separately: npm run client
+  
+MongoDB Connected: localhost
+SIGINT received. Shutting down gracefully...

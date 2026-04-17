@@ -1,0 +1,14 @@
+
+> itcompanymanagement@1.0.0 start
+> node server.js
+
+[dotenv@17.3.1] injecting env (5) from .env -- tip: ⚙️  override existing env vars with { override: true }
+[dotenv@17.3.1] injecting env (0) from .env -- tip: 🤖 agentic secret storage: https://dotenvx.com/as2
+Email service configuration warning: EMAIL_USER or EMAIL_PASS not provided. Email features may fail.
+🌐 Serving frontend from: C:\BTEC 2026\ITCompanyManagement\client\dist
+🚀 Server running on: http://localhost:3000
+🔗 MongoDB: mongodb://localhost:27017/itcompany
+✅ Frontend and API running on same port!
+MongoDB Connected: localhost
+SIGINT received. Shutting down gracefully...
+Terminate batch job (Y/N)? 

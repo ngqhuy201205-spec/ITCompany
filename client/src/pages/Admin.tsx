@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { User, Group, Post } from '../types';
 import { POSITIONS } from '../constants';
+import { adminAPI, usersAPI, groupsAPI, departmentsAPI } from '../services/api';
 import { 
   Users, 
   UserPlus, 
@@ -65,22 +66,29 @@ const Admin: React.FC = () => {
   const [newDeptName, setNewDeptName] = useState('');
 
   const fetchData = async () => {
-    const [usersRes, groupsRes, deptsRes, statsRes, postsRes, reportsRes, pendingRes] = await Promise.all([
-      fetch('/api/users'),
-      fetch('/api/groups'),
-      fetch('/api/departments'),
-      fetch('/api/admin/stats'),
-      fetch('/api/admin/posts'),
-      fetch('/api/admin/reports'),
-      fetch('/api/admin/pending-posts')
-    ]);
-    setUsers(await usersRes.json());
-    setGroups(await groupsRes.json());
-    setDepartments(await deptsRes.json());
-    setStats(await statsRes.json());
-    setPosts(await postsRes.json());
-    setReports(await reportsRes.json());
-    setPendingPosts(await pendingRes.json());
+    try {
+      const [usersData, groupsData, deptsData, statsData, postsData, reportsData, pendingData]: any[] = await Promise.all([
+        usersAPI.getAll(),
+        groupsAPI.getAll(),
+        departmentsAPI.getAll(),
+        adminAPI.getStats(),
+        adminAPI.getPosts(),
+        adminAPI.getReports(),
+        adminAPI.getPendingPosts()
+      ]);
+
+      const safeArray = (data: any) => Array.isArray(data?.data) ? data.data : (Array.isArray(data) ? data : []);
+
+      setUsers(safeArray(usersData));
+      setGroups(safeArray(groupsData));
+      setDepartments(safeArray(deptsData));
+      setStats(statsData?.data || statsData || stats);
+      setPosts(safeArray(postsData));
+      setReports(safeArray(reportsData));
+      setPendingPosts(safeArray(pendingData));
+    } catch (error) {
+      console.error('Failed to fetch admin data:', error);
+    }
   };
 
   useEffect(() => {
@@ -88,84 +96,76 @@ const Admin: React.FC = () => {
   }, []);
 
   const handleModeratePost = async (id: number, action: 'approve' | 'delete') => {
-    const res = await fetch(`/api/admin/posts/${id}/moderate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action }),
-    });
-    if (res.ok) {
+    try {
+      await adminAPI.moderatePost(id, action);
       fetchData();
+    } catch (error) {
+      console.error('Failed to moderate post:', error);
     }
   };
 
   const handleDismissReport = async (id: number) => {
-    const res = await fetch(`/api/admin/reports/${id}/dismiss`, {
-      method: 'POST',
-    });
-    if (res.ok) {
+    try {
+      await adminAPI.dismissReport(id);
       fetchData();
+    } catch (error) {
+      console.error('Failed to dismiss report:', error);
     }
   };
 
   const handleAddUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await fetch('/api/users', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newUser),
-    });
-    if (res.ok) {
+    try {
+      await usersAPI.create(newUser);
       setIsUserModalOpen(false);
       setNewUser({ name: '', email: '', password: '', role: 'employee', department: '', position: '' });
       fetchData();
+    } catch (error) {
+      console.error('Failed to add user:', error);
     }
   };
 
   const handleCreateGroup = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await fetch('/api/groups', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...newGroup, userId: currentUser?.id }),
-    });
-    if (res.ok) {
+    try {
+      await groupsAPI.create({ ...newGroup });
       setIsGroupModalOpen(false);
       setNewGroup({ name: '', description: '' });
       fetchData();
+    } catch (error) {
+      console.error('Failed to create group:', error);
     }
   };
 
   const handleAddDept = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await fetch('/api/departments', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: newDeptName }),
-    });
-    if (res.ok) {
+    try {
+      await departmentsAPI.create({ name: newDeptName });
       setIsDeptModalOpen(false);
       setNewDeptName('');
       fetchData();
+    } catch (error) {
+      console.error('Failed to create department:', error);
     }
   };
 
   const fetchDeptUsers = async (deptName: string) => {
-    const res = await fetch(`/api/departments/${encodeURIComponent(deptName)}/users`);
-    if (res.ok) {
-      setDeptUsers(await res.json());
+    try {
+      const data: any = await departmentsAPI.getUsers(deptName);
+      setDeptUsers(Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []));
+    } catch (error) {
+      console.error('Failed to fetch department users:', error);
     }
   };
 
   const handleTransferUser = async (userId: number, deptName: string) => {
-    const res = await fetch(`/api/users/${userId}/transfer`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ department: deptName }),
-    });
-    if (res.ok) {
+    try {
+      await departmentsAPI.transferUser(userId, deptName);
       setIsTransferModalOpen(false);
       if (selectedDept) fetchDeptUsers(selectedDept.name);
       fetchData();
+    } catch (error) {
+      console.error('Failed to transfer user:', error);
     }
   };
 
@@ -174,9 +174,13 @@ const Admin: React.FC = () => {
       message: 'Xóa nhóm này sẽ xóa toàn bộ bài viết và thành viên liên quan. Bạn chắc chứ?',
       type: 'delete',
       onConfirm: async () => {
-        await fetch(`/api/groups/${id}`, { method: 'DELETE' });
-        setConfirmAction(null);
-        fetchData();
+        try {
+          await groupsAPI.delete(id.toString());
+          setConfirmAction(null);
+          fetchData();
+        } catch (error) {
+          console.error('Failed to delete group:', error);
+        }
       }
     });
   };
@@ -186,9 +190,13 @@ const Admin: React.FC = () => {
       message: 'Bạn có chắc chắn muốn xóa phòng ban này?',
       type: 'delete',
       onConfirm: async () => {
-        await fetch(`/api/departments/${id}`, { method: 'DELETE' });
-        setConfirmAction(null);
-        fetchData();
+        try {
+          await departmentsAPI.delete(id);
+          setConfirmAction(null);
+          fetchData();
+        } catch (error) {
+          console.error('Failed to delete department:', error);
+        }
       }
     });
   };
@@ -198,16 +206,24 @@ const Admin: React.FC = () => {
       message: 'Bạn có chắc chắn muốn xóa nhân viên này?',
       type: 'delete',
       onConfirm: async () => {
-        await fetch(`/api/admin/users/${id}`, { method: 'DELETE' });
-        setConfirmAction(null);
-        fetchData();
+        try {
+          await adminAPI.deleteUser(id);
+          setConfirmAction(null);
+          fetchData();
+        } catch (error) {
+          console.error('Failed to delete user:', error);
+        }
       }
     });
   };
 
   const handleToggleUserStatus = async (id: number) => {
-    await fetch(`/api/admin/users/${id}/toggle-status`, { method: 'POST' });
-    fetchData();
+    try {
+      await adminAPI.toggleUserStatus(id);
+      fetchData();
+    } catch (error) {
+      console.error('Failed to toggle user status:', error);
+    }
   };
 
   const handleDeletePost = async (id: number) => {
@@ -215,9 +231,13 @@ const Admin: React.FC = () => {
       message: 'Bạn có chắc chắn muốn xóa bài viết này?',
       type: 'delete',
       onConfirm: async () => {
-        await fetch(`/api/admin/posts/${id}`, { method: 'DELETE' });
-        setConfirmAction(null);
-        fetchData();
+        try {
+          await adminAPI.deletePost(id);
+          setConfirmAction(null);
+          fetchData();
+        } catch (error) {
+          console.error('Failed to delete post:', error);
+        }
       }
     });
   };

@@ -1,12 +1,14 @@
 const express = require('express');
 const router = express.Router();
 const postController = require('../controllers/post.controller');
+const { validate, schemas, commonPatterns } = require('../utils/validation');
 
-router.get('/', postController.getAll);
-router.post('/', postController.create);
-router.get('/:id', postController.getById);
-router.put('/:id', postController.update);
-router.delete('/:id', postController.deleteById);
+// Apply pagination validation to GET routes
+router.get('/', validate(schemas.pagination, 'query'), postController.getAll);
+router.post('/', validate(schemas.createPost), postController.create);
+router.get('/:id', validate({ id: commonPatterns.mongoId }, 'params'), postController.getById);
+router.put('/:id', validate({ id: commonPatterns.mongoId }, 'params'), validate(schemas.updatePost), postController.update);
+router.delete('/:id', validate({ id: commonPatterns.mongoId }, 'params'), postController.deleteById);
 
 module.exports = router;
 

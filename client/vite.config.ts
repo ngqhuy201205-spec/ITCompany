@@ -15,17 +15,24 @@ export default defineConfig(({mode}) => {
         '@': path.resolve(__dirname, '.'),
       },
     },
-server: {
-      port: 3000,
-      proxy: {
-        '/api': {
-          target: 'http://localhost:3000',
-          changeOrigin: true,
+    server: {
+      port: 5173,
+      // Chỉ dùng proxy khi development
+      ...(mode === 'development' && {
+        proxy: {
+          '/api': {
+            target: 'http://localhost:3000',
+            changeOrigin: true,
+          },
         },
-      },
+      }),
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
+    },
+    build: {
+      outDir: 'dist',
+      emptyOutDir: true,
     },
   };
 });

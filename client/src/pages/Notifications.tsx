@@ -4,6 +4,7 @@ import { Notification } from '../types';
 import { Bell, Heart, MessageSquare, User as UserIcon, Home, Trash2, CheckCircle2, Users, Calendar, AlertTriangle } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
+import { notificationsAPI, groupsAPI } from '../services/api';
 
 const Notifications: React.FC = () => {
   const { user } = useAuth();
@@ -14,11 +15,12 @@ const Notifications: React.FC = () => {
   const fetchNotifications = async () => {
     if (!user) return;
     try {
-      const res = await fetch(`/api/notifications/${user.id}`);
-      const data = await res.json();
-      setNotifications(data);
+      const data: any = await notificationsAPI.getAll();
+      const notificationList = Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []);
+      setNotifications(notificationList);
     } catch (error) {
       console.error('Error fetching notifications:', error);
+      setNotifications([]);
     } finally {
       setLoading(false);
     }
@@ -29,8 +31,12 @@ const Notifications: React.FC = () => {
   }, [user]);
 
   const handleRead = async (id: number) => {
-    await fetch(`/api/notifications/${id}/read`, { method: 'POST' });
-    setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
+    try {
+      await notificationsAPI.markAsRead(id.toString());
+      setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
+    } catch (e) {
+      console.error('Error marking as read:', e);
+    }
   };
 
   const handleNotificationClick = async (n: Notification) => {
@@ -47,10 +53,15 @@ const Notifications: React.FC = () => {
     } else if (n.type === 'document') {
       navigate('/documents');
     } else if (n.type === 'group' && n.relatedId) {
-      const res = await fetch(`/api/groups?userId=${user?.id}`);
-      const groups = await res.json();
-      const group = groups.find((g: any) => g.id === n.relatedId);
-      navigate('/', { state: { groupId: n.relatedId, groupName: group?.name } });
+      try {
+        const groups: any = await groupsAPI.getAll({ userId: user?.id });
+        const groupList = Array.isArray(groups.data) ? groups.data : (Array.isArray(groups) ? groups : []);
+        const group = groupList.find((g: any) => g.id === n.relatedId);
+        navigate('/', { state: { groupId: n.relatedId, groupName: group?.name } });
+      } catch (e) {
+        console.error('Error fetching group for notification:', e);
+        navigate('/');
+      }
     } else if (n.type === 'group') {
       navigate('/groups');
     } else if (n.type === 'moderation' || n.type === 'report') {
@@ -60,17 +71,23 @@ const Notifications: React.FC = () => {
 
   const handleReadAll = async () => {
     if (!user) return;
-    await fetch('/api/notifications/read-all', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: user.id })
-    });
-    setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+    try {
+      // Logic for read-all if available in API, otherwise loop or use a generic endpoint
+      // Assuming a generic read-all endpoint exists or we use the markAsRead for all
+      await Promise.all(notifications.filter(n => !n.isRead).map(n => notificationsAPI.markAsRead(n.id.toString())));
+      setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+    } catch (e) {
+      console.error('Error marking all as read:', e);
+    }
   };
 
   const handleDelete = async (id: number) => {
-    await fetch(`/api/notifications/${id}`, { method: 'DELETE' });
-    setNotifications(prev => prev.filter(n => n.id !== id));
+    try {
+      await notificationsAPI.delete(id.toString());
+      setNotifications(prev => prev.filter(n => n.id !== id));
+    } catch (e) {
+      console.error('Error deleting notification:', e);
+    }
   };
 
   if (loading) {
